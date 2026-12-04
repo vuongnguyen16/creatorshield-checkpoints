@@ -1,3 +1,18 @@
 dist/
 .DS_Store
 Thumbs.db
+
+# Never commit secrets (CreatorShield invariant #9). This repo is public:
+# only public keys and signed bulletins belong here.
+.env
+.env.*
+keys/
+*.pem
+*.key
+*.p12
+*.pfx
+*.der
+id_rsa*
+id_ecdsa*
+id_ed25519*
+node_modules/
