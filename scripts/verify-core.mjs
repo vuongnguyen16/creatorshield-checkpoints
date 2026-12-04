@@ -161,7 +161,8 @@ export function verifyCheckpointBulletin(doc, keyMap) {
     return { ok: false, reason: "Văn bản bản tin không khớp nội dung chuẩn hóa RFC 8785" };
   }
   const recomputedHash = sha256Utf8(canonical);
-  if (typeof doc.bulletinHash !== "string" || doc.bulletinHash.toLowerCase() !== recomputedHash) {
+  // Exact lowercase match, same rule as the mentor verifier (packages/evidence-core).
+  if (doc.bulletinHash !== recomputedHash) {
     return { ok: false, reason: "Mã băm SHA-256 bản tin không khớp nội dung" };
   }
   if (doc.signatureDomain && doc.signatureDomain !== CHECKPOINT_DOMAIN_LABEL) {

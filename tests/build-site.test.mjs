@@ -118,6 +118,13 @@ describe("verify-core: public-keys.json & RFC 8785 + Ed25519 verification", () =
     const unknownKeyRes = verifyCheckpointBulletin(latestDoc, new Map());
     assert.equal(unknownKeyRes.ok, false);
     assert.match(unknownKeyRes.reason, /key-checkpoint-2026-11/);
+
+    // Uppercase bulletinHash: rejected, same rule as the mentor verifier
+    const upperHashDoc = structuredClone(latestDoc);
+    upperHashDoc.bulletinHash = upperHashDoc.bulletinHash.toUpperCase();
+    const upperHashRes = verifyCheckpointBulletin(upperHashDoc, keyMap);
+    assert.equal(upperHashRes.ok, false);
+    assert.match(upperHashRes.reason, /Mã băm/i);
   });
 });
 
@@ -140,7 +147,7 @@ describe("build-site: pre-rendered HTML, sorting, security escaping, and comprom
       const registry = JSON.parse(await readFile(join(outDir, "data/registry.json"), "utf8"));
       assert.equal(registry.checkpoints.length, summary.checkpointCount);
       assert.equal(registry.checkpoints[0].isLatest, true);
-      assert.match(registry.checkpoints[0].coverageLabel, /^Bảo chứng bản ghi #1 – #\d+$/);
+      assert.match(registry.checkpoints[0].coverageLabel, /^Ghi nhận đầu chuỗi #\d+$/);
       assert.ok(
         ["expanded", "reconfirmed", "initial"].includes(registry.checkpoints[0].deltaType),
         "Checkpoint must include chronological deltaType",
@@ -186,7 +193,9 @@ describe("build-site: pre-rendered HTML, sorting, security escaping, and comprom
       // Check user-friendly checkpoint enhancements & Thuyết minh XIX legal parity
       assert.ok(html.includes("Điểm kiểm chứng mới nhất đang neo chuỗi"), "Must spotlight latest checkpoint");
       assert.ok(html.includes("data-cp-quick-filter="), "Must render 1-click quick filter pills");
-      assert.ok(html.includes("Bảo chứng bản ghi #1 – #"), "Must show plain-Vietnamese record coverage range");
+      assert.ok(html.includes("Ghi nhận đầu chuỗi #"), "Must show plain-Vietnamese chain-head label");
+      assert.doesNotMatch(html, /khóa cứng|Bảo chứng bản ghi/, "Must not overclaim what a signed bulletin proves");
+      assert.ok(html.includes("lúc dựng trang"), "Static verification results must name their source");
       assert.ok(
         html.includes("không xác nhận danh tính người ký gửi, không xác nhận ai là tác giả hay chủ sở hữu quyền"),
         "Must match canonical /xac-minh legal limitation wording",

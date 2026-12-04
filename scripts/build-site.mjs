@@ -284,7 +284,7 @@ function renderActiveKeysPlate(activeKeys, nonActiveKeys, activeCopyBundle, acti
 function renderLatestCheckpointSpotlight(latest) {
   if (!latest) return "";
   const sigBadge = latest.buildVerified
-    ? `<span class="pill status-active" data-cp-sig-badge="${escapeHtml(latest.bulletinHash)}">${ICONS.shieldCheck}<span>Chữ ký hợp lệ · Ed25519</span></span>`
+    ? `<span class="pill status-active" data-cp-sig-badge="${escapeHtml(latest.bulletinHash)}">${ICONS.shieldCheck}<span>Chữ ký hợp lệ lúc dựng trang · Ed25519</span></span>`
     : `<span class="pill status-danger" data-cp-sig-badge="${escapeHtml(latest.bulletinHash)}">${ICONS.shieldAlert}<span>Không hợp lệ: ${escapeHtml(latest.buildVerifyReason ?? "Lỗi")}</span></span>`;
 
   return `
@@ -368,7 +368,7 @@ function renderCheckpointRows(checkpoints) {
 
       const sigBadge = cp.buildVerified
         ? `<span class="pill status-active" data-cp-sig-badge="${escapeHtml(cp.bulletinHash)}">${ICONS.shieldCheck}<span>Hợp lệ</span></span>`
-        : `<span class="pill status-danger" data-cp-sig-badge="${escapeHtml(cp.bulletinHash)}">${ICONS.shieldAlert}<span>Lỗi chữ ký</span></span>`;
+        : `<span class="pill status-danger" data-cp-sig-badge="${escapeHtml(cp.bulletinHash)}">${ICONS.shieldAlert}<span>Không đạt</span></span>`;
 
       const searchHaystack = [
         cp.day,
@@ -413,7 +413,7 @@ function renderCheckpointRows(checkpoints) {
 
             <div class="cp-accordion-body">
               <p class="ledger-facts">
-                Khóa ký: <strong>${escapeHtml(cp.keyLabel)}</strong> (<code class="mono">${escapeHtml(cp.keyId)}</code>) · Định dạng: <code class="mono">${escapeHtml(cp.format)}</code> · <span data-cp-step3-text="${escapeHtml(cp.bulletinHash)}">${cp.buildVerified ? "Đã xác minh chữ ký Ed25519 &amp; RFC 8785" : escapeHtml(cp.buildVerifyReason ?? "Lỗi")}</span>
+                Khóa ký: <strong>${escapeHtml(cp.keyLabel)}</strong> (<code class="mono">${escapeHtml(cp.keyId)}</code>) · Định dạng: <code class="mono">${escapeHtml(cp.format)}</code> · <span data-cp-step3-text="${escapeHtml(cp.bulletinHash)}">${cp.buildVerified ? "Đã xác minh chữ ký Ed25519 &amp; RFC 8785 lúc dựng trang" : `Không đạt lúc dựng trang: ${escapeHtml(cp.buildVerifyReason ?? "Lỗi")}`}</span>
               </p>
 
               ${
@@ -498,7 +498,7 @@ export async function buildSite({
       format: payload.format ?? "unknown",
       day: payload.day ?? "",
       headSeq,
-      coverageLabel: headSeq > 1 ? `Bảo chứng bản ghi #1 – #${headSeq}` : `Bảo chứng bản ghi #1`,
+      coverageLabel: `Ghi nhận đầu chuỗi #${headSeq}`,
       headEventHash: payload.headEventHash ?? "",
       treeSize: payload.treeSize ?? null,
       merkleRoot: payload.merkleRoot ?? null,

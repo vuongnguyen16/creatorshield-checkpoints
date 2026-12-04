@@ -153,13 +153,13 @@
               <div>
                 <h2 id="checkpoints-heading" class="section-title">Điểm kiểm chứng công khai ({{CHECKPOINT_COUNT}} bản tin)</h2>
                 <p class="section-lead">
-                  Mỗi bản tin khóa cứng toàn bộ bản ghi từ <strong>#1</strong> đến thời điểm phát hành. Bấm vào từng dòng
+                  Mỗi bản tin đã ký ghi nhận đầu chuỗi và, với định dạng /2, gốc Merkle tại thời điểm máy chủ công bố. Nếu các bản ghi từ <strong>#1</strong> đến mốc đó bị sửa về sau, phép đối chiếu với bản tin sẽ phát hiện ra. Bấm vào từng dòng
                   ngày bên dưới để mở mã băm chi tiết.
                 </p>
               </div>
               <div id="browser-verify-banner" class="notice-pill notice-info" role="status" aria-live="polite">
                 <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
-                <span id="browser-verify-text">Đã xác minh {{VERIFIED_CHECKPOINT_COUNT}}/{{CHECKPOINT_COUNT}} bản tin (Ed25519)</span>
+                <span id="browser-verify-text">Đã xác minh {{VERIFIED_CHECKPOINT_COUNT}}/{{CHECKPOINT_COUNT}} bản tin lúc dựng trang (Ed25519)</span>
               </div>
             </div>
 

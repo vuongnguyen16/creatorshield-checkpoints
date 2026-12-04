@@ -317,9 +317,11 @@ function setupQuickMatch(registry) {
           ? ` (xuất hiện trong ${cpMatches.length} bản tin, mới nhất ngày ${formatDayVn(latest.day)})`
           : "";
       renderResult(
-        "is-match",
+        latest.buildVerified ? "is-match" : "is-danger",
         `Khớp ${fieldMatched} trong bản tin ngày ${formatDayVn(latest.day)} (đầu chuỗi #${latest.headSeq})`,
-        `Ký bởi ${latest.keyId}${extra}.`,
+        latest.buildVerified
+          ? `Bản tin khai báo khóa ký ${latest.keyId}; chữ ký đã được kiểm lúc dựng trang${extra}. Trạng thái tự kiểm của trình duyệt hiện ở dòng bản tin.`
+          : `Bản tin này KHÔNG đạt kiểm tra lúc dựng trang: ${latest.buildVerifyReason ?? "lỗi không rõ"}${extra}. Không nên tin các mã băm trong bản tin này.`,
         [
           { href: latest.githubBlobUrl, label: "Mở tệp JSON gốc trên GitHub", external: true },
         ],
@@ -394,8 +396,15 @@ async function verifyAllCheckpointsInBrowser(registry) {
     try {
       const digestBuf = await crypto.subtle.digest("SHA-256", encoder.encode(cp.bulletin));
       const recomputedHash = bytesToHex(new Uint8Array(digestBuf));
-      if (recomputedHash !== cp.bulletinHash.toLowerCase()) {
+      if (!cp.buildVerified) {
+        // Never let the browser check upgrade a bulletin the build already rejected.
+        reason = `Không đạt lúc dựng trang: ${cp.buildVerifyReason ?? "lỗi không rõ"}`;
+      } else if (recomputedHash !== cp.bulletinHash) {
         reason = "SHA-256 bản tin không khớp";
+      } else if (!displayedFieldsMatchBulletin(cp)) {
+        reason = "Dữ liệu hiển thị khác văn bản bản tin đã ký";
+      } else if (cp.signatureDomain !== CHECKPOINT_DOMAIN) {
+        reason = "Nhãn miền chữ ký không đúng";
       } else {
         const keyRecord = keyById.get(cp.keyId);
         if (!keyRecord) {
@@ -456,10 +465,39 @@ async function verifyAllCheckpointsInBrowser(registry) {
   } else {
     setBanner(
       "notice-danger",
-      `Cảnh báo: ${failed}/${registry.checkpoints.length} bản tin lỗi chữ ký`,
+      `Cảnh báo: ${failed}/${registry.checkpoints.length} bản tin không đạt khi trình duyệt tự kiểm — xem lý do ở từng bản tin`,
     );
   }
 }
+
+/**
+ * The browser verifies the signature over `cp.bulletin`, but the page shows
+ * day / head / Merkle fields from the registry. Only call a row valid when
+ * every displayed field equals the signed text.
+ */
+function displayedFieldsMatchBulletin(cp) {
+  let signed;
+  try {
+    signed = JSON.parse(cp.bulletin);
+  } catch {
+    return false;
+  }
+  if (typeof signed !== "object" || signed === null || Array.isArray(signed)) return false;
+  return (
+    signed.format === cp.format &&
+    signed.day === cp.day &&
+    signed.headSeq === cp.headSeq &&
+    signed.headEventHash === cp.headEventHash &&
+    signed.issuedAt === cp.issuedAt &&
+    signed.alg === cp.alg &&
+    signed.keyId === cp.keyId &&
+    (signed.treeSize ?? null) === (cp.treeSize ?? null) &&
+    (signed.merkleRoot ?? null) === (cp.merkleRoot ?? null)
+  );
+}
+
+const BUILD_ONLY_NOTICE =
+  "Chưa tự kiểm được trên trình duyệt (không tải được dữ liệu) — kết quả đang hiển thị lấy từ bước kiểm lúc dựng trang (GitHub Actions); dùng verifier-cli để tự kiểm độc lập.";
 
 async function init() {
   setupCopyButtons();
@@ -467,12 +505,16 @@ async function init() {
 
   try {
     const resp = await fetch("./data/registry.json", { cache: "no-cache" });
-    if (!resp.ok) return;
+    if (!resp.ok) {
+      setBanner("notice-warning", BUILD_ONLY_NOTICE);
+      return;
+    }
     const registry = await resp.json();
     setupQuickMatch(registry);
     await verifyAllCheckpointsInBrowser(registry);
   } catch {
     /* Graceful degradation when opened offline via file:// */
+    setBanner("notice-warning", BUILD_ONLY_NOTICE);
   }
 }
 
