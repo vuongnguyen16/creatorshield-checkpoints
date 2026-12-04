@@ -674,7 +674,14 @@ export async function buildSite({
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const summary = await buildSite();
+  // Optional `--root <dir>` and `--out <dir>`; defaults build this repository into dist/.
+  const args = process.argv.slice(2);
+  const argValue = (name) => {
+    const i = args.indexOf(name);
+    return i >= 0 && args[i + 1] ? resolve(args[i + 1]) : undefined;
+  };
+  const rootDir = argValue("--root") ?? DEFAULT_ROOT;
+  const summary = await buildSite({ rootDir, outDir: argValue("--out") ?? join(rootDir, "dist") });
   console.log(
     `Built CreatorShield public trust portal → ${summary.outDir} (${summary.keyCount} keys, ${summary.activeKeyCount} active, ${summary.verifiedCheckpointCount}/${summary.checkpointCount} checkpoints verified).`,
   );

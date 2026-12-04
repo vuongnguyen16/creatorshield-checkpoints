@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { cp, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
@@ -384,5 +385,34 @@ describe("build-site: untrusted payloads of bulletins that fail verification", (
   it("rejects a repo slug or app URL that could break generated links", async () => {
     await assert.rejects(buildSite({ repoSlug: "evil.com/x/../y?", outDir: join(tmpdir(), "cs-cp-never") }), /repoSlug/);
     await assert.rejects(buildSite({ appBaseUrl: "javascript:alert(1)", outDir: join(tmpdir(), "cs-cp-never") }), /appBaseUrl/);
+  });
+});
+
+describe("build-site CLI: process exit status", () => {
+  const cli = join(REPO_ROOT, "scripts/build-site.mjs");
+  const run = (args) => spawnSync(process.execPath, [cli, ...args], { encoding: "utf8" });
+
+  it("exits 0 on the real repository and 1 when one published bulletin has a bad signature", async () => {
+    const workDir = await mkdtemp(join(tmpdir(), "cs-cp-cli-"));
+    try {
+      const clean = run(["--out", join(workDir, "clean-out")]);
+      assert.equal(clean.status, 0, clean.stderr);
+      assert.match(clean.stdout, /(\d+)\/\1 checkpoints verified/);
+
+      const root = join(workDir, "repo");
+      for (const p of ["public-keys.json", "site", "checkpoints"]) {
+        await cp(join(REPO_ROOT, p), join(root, p), { recursive: true });
+      }
+      const target = join(root, "checkpoints/2026/11/2026-11-25-171318ec9641598f04e67b2d41b5da8add46dfa497626fbe7f926c328f009b88.json");
+      const doc = JSON.parse(await readFile(target, "utf8"));
+      doc.signature = (doc.signature[0] === "A" ? "B" : "A") + doc.signature.slice(1);
+      await writeFile(target, JSON.stringify(doc, null, 2));
+
+      const bad = run(["--root", root, "--out", join(workDir, "bad-out")]);
+      assert.equal(bad.status, 1, "A bulletin that fails verification must fail the CLI build");
+      assert.match(bad.stderr, /không đạt xác minh/);
+    } finally {
+      await rm(workDir, { recursive: true, force: true });
+    }
   });
 });
