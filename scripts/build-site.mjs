@@ -18,6 +18,7 @@ import {
   validatePublicKeys,
   verifyCheckpointBulletin,
 } from "./verify-core.mjs";
+import { coverageLabel, formatVnDate, formatVnDateTime } from "../site/format.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = resolve(__dirname, "..");
@@ -56,37 +57,27 @@ export function escapeHtml(value) {
     .replaceAll("'", "&#39;");
 }
 
-const VN_DATE_FMT = new Intl.DateTimeFormat("vi-VN", {
-  timeZone: "Asia/Ho_Chi_Minh",
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-});
+export { formatVnDate, formatVnDateTime };
 
-const VN_DATETIME_FMT = new Intl.DateTimeFormat("vi-VN", {
-  timeZone: "Asia/Ho_Chi_Minh",
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-});
-
-export function formatVnDate(isoOrDay) {
-  if (!isoOrDay) return "—";
-  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(isoOrDay)
-    ? Date.parse(`${isoOrDay}T12:00:00Z`)
-    : Date.parse(isoOrDay);
-  if (Number.isNaN(parsed)) return String(isoOrDay);
-  return VN_DATE_FMT.format(new Date(parsed));
+/** Wraps a displayed value so the browser can compare it with the signed bulletin. */
+function field(name, text) {
+  return `<span data-cp-field="${name}">${escapeHtml(text)}</span>`;
 }
 
-export function formatVnDateTime(iso) {
-  if (!iso) return "—";
-  const parsed = Date.parse(iso);
-  if (Number.isNaN(parsed)) return String(iso);
-  return `${VN_DATETIME_FMT.format(new Date(parsed))} (giờ VN)`;
+/**
+ * Everything the browser needs to verify one checkpoint block on its own, taken
+ * from the same object the block's visible text is rendered from.
+ */
+function unitAttrs(cp) {
+  return [
+    "data-cp-unit",
+    `data-cp-bulletin="${escapeHtml(cp.bulletin)}"`,
+    `data-cp-hash="${escapeHtml(cp.bulletinHash)}"`,
+    `data-cp-signature="${escapeHtml(cp.signature)}"`,
+    `data-cp-domain="${escapeHtml(cp.signatureDomain)}"`,
+    `data-cp-build="${cp.buildVerified ? "ok" : "fail"}"`,
+    `data-cp-build-reason="${escapeHtml(cp.buildVerifyReason ?? "")}"`,
+  ].join(" ");
 }
 
 function statusMeta(status) {
@@ -284,20 +275,20 @@ function renderActiveKeysPlate(activeKeys, nonActiveKeys, activeCopyBundle, acti
 function renderLatestCheckpointSpotlight(latest) {
   if (!latest) return "";
   const sigBadge = latest.buildVerified
-    ? `<span class="pill status-active" data-cp-sig-badge="${escapeHtml(latest.bulletinHash)}">${ICONS.shieldCheck}<span>Chữ ký hợp lệ lúc dựng trang · Ed25519</span></span>`
-    : `<span class="pill status-danger" data-cp-sig-badge="${escapeHtml(latest.bulletinHash)}">${ICONS.shieldAlert}<span>Không hợp lệ: ${escapeHtml(latest.buildVerifyReason ?? "Lỗi")}</span></span>`;
+    ? `<span class="pill status-active" data-cp-sig-badge>${ICONS.shieldCheck}<span>Chữ ký hợp lệ lúc dựng trang · Ed25519</span></span>`
+    : `<span class="pill status-danger" data-cp-sig-badge>${ICONS.shieldAlert}<span>Không hợp lệ: ${escapeHtml(latest.buildVerifyReason ?? "Lỗi")}</span></span>`;
 
   return `
-    <article class="cp-spotlight" aria-labelledby="cp-spotlight-heading">
+    <article class="cp-spotlight" aria-labelledby="cp-spotlight-heading" data-cp-spotlight ${unitAttrs(latest)}>
       <div class="cp-spotlight-head">
         <div class="cp-spotlight-title-wrap">
           <div class="cp-badge-row">
             <span class="pill pill-spotlight">Điểm kiểm chứng mới nhất đang neo chuỗi</span>
-            <span class="pill pill-navy">${escapeHtml(latest.coverageLabel)}</span>
+            <span class="pill pill-navy" data-cp-field="coverage">${escapeHtml(latest.coverageLabel)}</span>
             <span class="pill ${latest.deltaType === "expanded" ? "pill-delta-new" : "pill-neutral"}">${escapeHtml(latest.deltaLabel)}</span>
           </div>
           <h3 id="cp-spotlight-heading" class="cp-spotlight-title">
-            Ngày ${escapeHtml(formatVnDate(latest.day))} · Phát hành lúc ${escapeHtml(formatVnDateTime(latest.issuedAt))}
+            Ngày ${field("day", formatVnDate(latest.day))} · Phát hành lúc ${field("issuedAt", formatVnDateTime(latest.issuedAt))}
           </h3>
         </div>
         ${sigBadge}
@@ -307,18 +298,18 @@ function renderLatestCheckpointSpotlight(latest) {
         latest.merkleRoot
           ? `<div class="cp-hash-item">
                <div class="cp-hash-label-row">
-                 <span class="cp-hash-label">Gốc Merkle RFC 6962 (${latest.treeSize} bản ghi từ #1 đến #${latest.headSeq})</span>
-                 <button type="button" class="btn btn-secondary btn-xs" data-copy="${escapeHtml(latest.merkleRoot)}" data-copy-label="gốc Merkle mới nhất">
+                 <span class="cp-hash-label">Gốc Merkle RFC 6962 (${field("treeSize", latest.treeSize)} bản ghi từ #1 đến #${field("headSeq", latest.headSeq)})</span>
+                 <button type="button" class="btn btn-secondary btn-xs" data-copy="${escapeHtml(latest.merkleRoot)}" data-cp-copy-field="merkleRoot" data-copy-label="gốc Merkle mới nhất">
                    ${ICONS.copy}<span>Sao chép gốc Merkle</span>
                  </button>
                </div>
-               <code class="full-hash code-block">${escapeHtml(latest.merkleRoot)}</code>
+               <code class="full-hash code-block" data-cp-field="merkleRoot">${escapeHtml(latest.merkleRoot)}</code>
              </div>`
           : ""
       }
 
       <div class="cp-spotlight-foot">
-        <span class="muted">Khóa ký: <code class="mono">${escapeHtml(latest.keyId)}</code></span>
+        <span class="muted">Khóa ký: <code class="mono" data-cp-field="keyId">${escapeHtml(latest.keyId)}</code></span>
         <a class="ext-link" href="${escapeHtml(latest.githubBlobUrl)}" target="_blank" rel="noopener noreferrer">
           <span>Mở tệp JSON gốc trên GitHub</span>
           ${ICONS.externalLink}
@@ -367,8 +358,8 @@ function renderCheckpointRows(checkpoints) {
             : "pill-neutral";
 
       const sigBadge = cp.buildVerified
-        ? `<span class="pill status-active" data-cp-sig-badge="${escapeHtml(cp.bulletinHash)}">${ICONS.shieldCheck}<span>Hợp lệ</span></span>`
-        : `<span class="pill status-danger" data-cp-sig-badge="${escapeHtml(cp.bulletinHash)}">${ICONS.shieldAlert}<span>Không đạt</span></span>`;
+        ? `<span class="pill status-active" data-cp-sig-badge>${ICONS.shieldCheck}<span>Hợp lệ</span></span>`
+        : `<span class="pill status-danger" data-cp-sig-badge>${ICONS.shieldAlert}<span>Không đạt</span></span>`;
 
       const searchHaystack = [
         cp.day,
@@ -395,59 +386,60 @@ function renderCheckpointRows(checkpoints) {
           data-cp-format="${isV2 ? "v2" : "v1"}"
           data-cp-changed="${cp.deltaType !== "reconfirmed" ? "true" : "false"}"
           data-cp-search="${escapeHtml(searchHaystack)}"
+          ${unitAttrs(cp)}
         >
           <details class="cp-accordion">
             <summary class="cp-accordion-summary">
               <div class="cp-row-left">
                 ${ICONS.chevronRight}
-                <strong class="cp-row-date">${escapeHtml(formatVnDate(cp.day))}</strong>
-                <span class="pill pill-navy">${escapeHtml(cp.coverageLabel)}</span>
+                <strong class="cp-row-date" data-cp-field="day">${escapeHtml(formatVnDate(cp.day))}</strong>
+                <span class="pill pill-navy" data-cp-field="coverage">${escapeHtml(cp.coverageLabel)}</span>
                 <span class="pill ${deltaTone}">${escapeHtml(cp.deltaLabel)}</span>
                 ${!isV2 ? `<span class="pill pill-neutral">Bản /1</span>` : ""}
               </div>
               <div class="cp-row-right">
-                <span class="cp-row-time">${escapeHtml(formatVnDateTime(cp.issuedAt))}</span>
+                <span class="cp-row-time" data-cp-field="issuedAt">${escapeHtml(formatVnDateTime(cp.issuedAt))}</span>
                 ${sigBadge}
               </div>
             </summary>
 
             <div class="cp-accordion-body">
               <p class="ledger-facts">
-                Khóa ký: <strong>${escapeHtml(cp.keyLabel)}</strong> (<code class="mono">${escapeHtml(cp.keyId)}</code>) · Định dạng: <code class="mono">${escapeHtml(cp.format)}</code> · <span data-cp-step3-text="${escapeHtml(cp.bulletinHash)}">${cp.buildVerified ? "Đã xác minh chữ ký Ed25519 &amp; RFC 8785 lúc dựng trang" : `Không đạt lúc dựng trang: ${escapeHtml(cp.buildVerifyReason ?? "Lỗi")}`}</span>
+                Khóa ký: <strong>${escapeHtml(cp.keyLabel)}</strong> (<code class="mono" data-cp-field="keyId">${escapeHtml(cp.keyId)}</code>) · Định dạng: <code class="mono" data-cp-field="format">${escapeHtml(cp.format)}</code> · <span data-cp-step3-text>${cp.buildVerified ? "Đã xác minh chữ ký Ed25519 &amp; RFC 8785 lúc dựng trang" : `Không đạt lúc dựng trang: ${escapeHtml(cp.buildVerifyReason ?? "Lỗi")}`}</span>
               </p>
 
               ${
                 cp.merkleRoot
                   ? `<div class="cp-hash-item">
                        <div class="cp-hash-label-row">
-                         <span class="cp-hash-label">Gốc Merkle RFC 6962 (${cp.treeSize} bản ghi)</span>
-                         <button type="button" class="btn btn-ghost btn-xs" data-copy="${escapeHtml(cp.merkleRoot)}" data-copy-label="gốc Merkle ngày ${escapeHtml(cp.day)}">
+                         <span class="cp-hash-label">Gốc Merkle RFC 6962 (${field("treeSize", cp.treeSize)} bản ghi)</span>
+                         <button type="button" class="btn btn-ghost btn-xs" data-copy="${escapeHtml(cp.merkleRoot)}" data-cp-copy-field="merkleRoot" data-copy-label="gốc Merkle ngày ${escapeHtml(cp.day)}">
                            ${ICONS.copy}<span>Sao chép gốc Merkle</span>
                          </button>
                        </div>
-                       <code class="full-hash code-block">${escapeHtml(cp.merkleRoot)}</code>
+                       <code class="full-hash code-block" data-cp-field="merkleRoot">${escapeHtml(cp.merkleRoot)}</code>
                      </div>`
-                  : `<p class="cp-v1-note">Bản tin giai đoạn M5 (<code class="mono">creatorshield-checkpoint/1</code>): cố định đầu chuỗi #${cp.headSeq}, chưa kèm gốc Merkle.</p>`
+                  : `<p class="cp-v1-note">Bản tin giai đoạn M5 (<code class="mono">creatorshield-checkpoint/1</code>): cố định đầu chuỗi #${field("headSeq", cp.headSeq)}, chưa kèm gốc Merkle.</p>`
               }
 
               <div class="cp-hash-item">
                 <div class="cp-hash-label-row">
-                  <span class="cp-hash-label">Mã băm đầu chuỗi (#${cp.headSeq})</span>
-                  <button type="button" class="btn btn-ghost btn-xs" data-copy="${escapeHtml(cp.headEventHash)}" data-copy-label="mã băm đầu chuỗi #${cp.headSeq}">
+                  <span class="cp-hash-label">Mã băm đầu chuỗi (#${field("headSeq", cp.headSeq)})</span>
+                  <button type="button" class="btn btn-ghost btn-xs" data-copy="${escapeHtml(cp.headEventHash)}" data-cp-copy-field="headEventHash" data-copy-label="mã băm đầu chuỗi #${escapeHtml(cp.headSeq)}">
                     ${ICONS.copy}<span>Sao chép đầu chuỗi</span>
                   </button>
                 </div>
-                <code class="full-hash code-block">${escapeHtml(cp.headEventHash)}</code>
+                <code class="full-hash code-block" data-cp-field="headEventHash">${escapeHtml(cp.headEventHash)}</code>
               </div>
 
               <div class="cp-hash-item">
                 <div class="cp-hash-label-row">
                   <span class="cp-hash-label">SHA-256 bản tin (bulletinHash)</span>
-                  <button type="button" class="btn btn-ghost btn-xs" data-copy="${escapeHtml(cp.bulletinHash)}" data-copy-label="bulletinHash ngày ${escapeHtml(cp.day)}">
+                  <button type="button" class="btn btn-ghost btn-xs" data-copy="${escapeHtml(cp.bulletinHash)}" data-cp-copy-field="bulletinHash" data-copy-label="bulletinHash ngày ${escapeHtml(cp.day)}">
                     ${ICONS.copy}<span>Sao chép mã bản tin</span>
                   </button>
                 </div>
-                <code class="full-hash code-block">${escapeHtml(cp.bulletinHash)}</code>
+                <code class="full-hash code-block" data-cp-field="bulletinHash">${escapeHtml(cp.bulletinHash)}</code>
               </div>
 
               <div class="cp-accordion-foot">
@@ -498,7 +490,7 @@ export async function buildSite({
       format: payload.format ?? "unknown",
       day: payload.day ?? "",
       headSeq,
-      coverageLabel: `Ghi nhận đầu chuỗi #${headSeq}`,
+      coverageLabel: coverageLabel(headSeq),
       headEventHash: payload.headEventHash ?? "",
       treeSize: payload.treeSize ?? null,
       merkleRoot: payload.merkleRoot ?? null,
@@ -625,6 +617,7 @@ export async function buildSite({
 
   await cp(join(rootDir, "site/styles.css"), join(outDir, "styles.css"));
   await cp(join(rootDir, "site/app.js"), join(outDir, "app.js"));
+  await cp(join(rootDir, "site/format.js"), join(outDir, "format.js"));
   await cp(join(rootDir, "site/favicon.svg"), join(outDir, "favicon.svg"));
 
   try {
