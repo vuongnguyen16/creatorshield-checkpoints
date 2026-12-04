@@ -80,6 +80,32 @@ function unitAttrs(cp) {
   ].join(" ");
 }
 
+/**
+ * Display values for a bulletin that failed verification. Its payload is
+ * untrusted input, so only values of the expected type and shape survive.
+ */
+function safeDisplayPayload(raw) {
+  const p = typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw : {};
+  const str = (v, re) => (typeof v === "string" && re.test(v) ? v : "");
+  const hex64 = /^[0-9a-f]{64}$/;
+  return {
+    format: str(p.format, /^creatorshield-checkpoint\/[12]$/) || "unknown",
+    day: str(p.day, /^\d{4}-\d{2}-\d{2}$/),
+    headSeq: Number.isSafeInteger(p.headSeq) && p.headSeq >= 0 ? p.headSeq : 0,
+    headEventHash: str(p.headEventHash, hex64),
+    treeSize: Number.isSafeInteger(p.treeSize) && p.treeSize >= 0 ? p.treeSize : null,
+    merkleRoot: str(p.merkleRoot, hex64) || null,
+    issuedAt: str(p.issuedAt, /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/),
+    alg: "Ed25519",
+    keyId: str(p.keyId, /^[A-Za-z0-9._:-]{1,100}$/),
+  };
+}
+
+/** Exit status for the CLI build: fail when any published bulletin does not verify. */
+export function buildExitCode(summary) {
+  return summary.verifiedCheckpointCount === summary.checkpointCount ? 0 : 1;
+}
+
 function statusMeta(status) {
   switch (status) {
     case "active":
@@ -463,6 +489,12 @@ export async function buildSite({
   appBaseUrl = DEFAULT_APP_BASE_URL,
   resolveCommitSha = (relPosixPath) => defaultResolveCommitSha(rootDir, relPosixPath),
 } = {}) {
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repoSlug)) {
+    throw new Error(`repoSlug không hợp lệ: ${repoSlug}`);
+  }
+  if (!/^https:\/\/[A-Za-z0-9.-]+(\/[A-Za-z0-9._~/-]*)?$/.test(appBaseUrl)) {
+    throw new Error(`appBaseUrl phải là URL HTTPS hợp lệ: ${appBaseUrl}`);
+  }
   const cleanAppUrl = appBaseUrl.replace(/\/+$/, "");
   const repoWebUrl = `https://github.com/${repoSlug}`;
 
@@ -478,8 +510,9 @@ export async function buildSite({
     const relPosixPath = relative(rootDir, absPath).split("\\").join("/");
     const doc = JSON.parse(await readFile(absPath, "utf8"));
     const check = verifyCheckpointBulletin(doc, keyMap);
-    const payload = check.payload ?? doc.payload ?? {};
-    const commitSha = resolveCommitSha(relPosixPath) || "main";
+    const payload = check.payload ?? safeDisplayPayload(doc.payload);
+    const resolvedSha = resolveCommitSha(relPosixPath);
+    const commitSha = typeof resolvedSha === "string" && /^[0-9a-f]{7,40}$/i.test(resolvedSha) ? resolvedSha : "main";
     const keyInfo = keyMap.get(payload.keyId ?? "");
     const headSeq = payload.headSeq ?? 0;
 
@@ -501,7 +534,7 @@ export async function buildSite({
       bulletin: typeof doc.bulletin === "string" ? doc.bulletin : "",
       bulletinHash: typeof doc.bulletinHash === "string" ? doc.bulletinHash : "",
       signature: typeof doc.signature === "string" ? doc.signature : "",
-      signatureDomain: doc.signatureDomain ?? CHECKPOINT_DOMAIN_LABEL,
+      signatureDomain: typeof doc.signatureDomain === "string" ? doc.signatureDomain : CHECKPOINT_DOMAIN_LABEL,
       buildVerified: check.ok,
       buildVerifyReason: check.ok ? null : check.reason,
       isLatest: false,
@@ -645,4 +678,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   console.log(
     `Built CreatorShield public trust portal → ${summary.outDir} (${summary.keyCount} keys, ${summary.activeKeyCount} active, ${summary.verifiedCheckpointCount}/${summary.checkpointCount} checkpoints verified).`,
   );
+  process.exitCode = buildExitCode(summary);
+  if (process.exitCode !== 0) {
+    console.error("Có bản tin không đạt xác minh; không dùng bản dựng này để công bố.");
+  }
 }

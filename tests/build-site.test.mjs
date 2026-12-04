@@ -11,7 +11,7 @@ import {
   validatePublicKeys,
   verifyCheckpointBulletin,
 } from "../scripts/verify-core.mjs";
-import { buildSite } from "../scripts/build-site.mjs";
+import { buildExitCode, buildSite } from "../scripts/build-site.mjs";
 import { expectedFieldText, formatVnDate, formatVnDateTime } from "../site/format.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -319,5 +319,70 @@ describe("build-site: pre-rendered HTML, sorting, security escaping, and comprom
       await rm(fixtureDir, { recursive: true, force: true });
       await rm(outDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("build-site: untrusted payloads of bulletins that fail verification", () => {
+  it("renders only typed values from a malformed bulletin and makes the CLI fail", async () => {
+    const fixtureDir = await mkdtemp(join(tmpdir(), "cs-cp-bad-"));
+    const outDir = await mkdtemp(join(tmpdir(), "cs-cp-bad-out-"));
+    try {
+      await mkdir(join(fixtureDir, "checkpoints/2026/12"), { recursive: true });
+      await mkdir(join(fixtureDir, "site"), { recursive: true });
+      for (const f of ["template.html", "styles.css", "app.js", "format.js", "favicon.svg"]) {
+        await writeFile(join(fixtureDir, "site", f), await readFile(join(REPO_ROOT, "site", f), "utf8"));
+      }
+      await writeFile(join(fixtureDir, "public-keys.json"), await readFile(join(REPO_ROOT, "public-keys.json"), "utf8"));
+
+      const evil = '"><img src=x onerror=alert(1)>';
+      await writeFile(
+        join(fixtureDir, "checkpoints/2026/12/2026-12-09-bad.json"),
+        JSON.stringify({
+          payload: {
+            format: evil,
+            day: `2026-12-09${evil}`,
+            headSeq: evil,
+            headEventHash: evil,
+            treeSize: evil,
+            merkleRoot: evil,
+            issuedAt: evil,
+            alg: "Ed25519",
+            keyId: evil,
+          },
+          bulletin: "{}",
+          bulletinHash: "0".repeat(64),
+          signature: "AAAA",
+          signatureDomain: { not: "a string" },
+        }),
+      );
+
+      const summary = await buildSite({ rootDir: fixtureDir, outDir, resolveCommitSha: () => "<bad sha>" });
+      assert.equal(summary.checkpointCount, 1);
+      assert.equal(summary.verifiedCheckpointCount, 0);
+      assert.equal(buildExitCode(summary), 1, "CLI build must fail when a bulletin does not verify");
+
+      const html = await readFile(join(outDir, "index.html"), "utf8");
+      assert.equal(html.includes("<img src=x"), false, "No raw markup from an untrusted payload");
+      assert.equal(html.includes("onerror"), false, "Untrusted payload strings are dropped, not just escaped");
+
+      const registry = JSON.parse(await readFile(join(outDir, "data/registry.json"), "utf8"));
+      const [bad] = registry.checkpoints;
+      assert.equal(bad.buildVerified, false);
+      assert.equal(bad.headSeq, 0);
+      assert.equal(bad.day, "");
+      assert.equal(bad.keyId, "");
+      assert.equal(bad.merkleRoot, null);
+      assert.equal(bad.format, "unknown");
+      assert.equal(bad.signatureDomain, "creatorshield/checkpoint/v1");
+      assert.match(bad.githubBlobUrl, /^https:\/\/github\.com\/vuongnguyen16\/creatorshield-checkpoints\/blob\/main\//);
+    } finally {
+      await rm(fixtureDir, { recursive: true, force: true });
+      await rm(outDir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects a repo slug or app URL that could break generated links", async () => {
+    await assert.rejects(buildSite({ repoSlug: "evil.com/x/../y?", outDir: join(tmpdir(), "cs-cp-never") }), /repoSlug/);
+    await assert.rejects(buildSite({ appBaseUrl: "javascript:alert(1)", outDir: join(tmpdir(), "cs-cp-never") }), /appBaseUrl/);
   });
 });
