@@ -1,0 +1,17 @@
+{
+  "payload": {
+    "format": "creatorshield-checkpoint/2",
+    "day": "2026-12-07",
+    "headSeq": 20,
+    "headEventHash": "3cdf436cc52648766c198fc32a31aa2d77a5de7a7c9d2ee4e35b697594d82328",
+    "issuedAt": "2026-12-06T17:59:12.971Z",
+    "alg": "Ed25519",
+    "keyId": "key-checkpoint-2026-11",
+    "treeSize": 20,
+    "merkleRoot": "8daa0421e0b8be554691f4e9cf0ce073f15dc35d94044dc26e99882b7f13b774"
+  },
+  "bulletin": "{\"alg\":\"Ed25519\",\"day\":\"2026-12-07\",\"format\":\"creatorshield-checkpoint/2\",\"headEventHash\":\"3cdf436cc52648766c198fc32a31aa2d77a5de7a7c9d2ee4e35b697594d82328\",\"headSeq\":20,\"issuedAt\":\"2026-12-06T17:59:12.971Z\",\"keyId\":\"key-checkpoint-2026-11\",\"merkleRoot\":\"8daa0421e0b8be554691f4e9cf0ce073f15dc35d94044dc26e99882b7f13b774\",\"treeSize\":20}",
+  "bulletinHash": "65a8eac72da1fcff40bff5dd36bba54973be3279ecba39e3c4f907dd20a28010",
+  "signature": "oidW9ZZDhP5i4RQZJ26B+32oHpy6n/2YlXBdNznaHjqBSM/5rBznB3QfRdTA7vwed5Go59wWgZmcNQX0K3NHBw==",
+  "signatureDomain": "creatorshield/checkpoint/v1"
+}
